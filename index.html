@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="paired">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>paired</title>
 <script>
 try{var t=localStorage.getItem('paired.theme');if(t)document.documentElement.dataset.theme=JSON.parse(t)}catch(e){}
@@ -46,6 +51,7 @@ button{font:inherit;color:inherit}
 .nb.active{color:var(--text)}
 .nb.active .ic{color:var(--accent)}
 .nb .ic{width:22px;height:22px;transition:transform .3s cubic-bezier(.34,1.56,.64,1),color .2s}
+.nb[data-v=more]{display:none}
 .nb.lens{color:var(--text)}
 .nb.lens .ic{transform:scale(1.2);color:var(--accent)}
 
@@ -182,6 +188,16 @@ input[type=range]:hover::-moz-range-thumb,input[type=range]:focus-visible::-moz-
 .list.noal .tr{grid-template-columns:36px minmax(0,1fr) 44px 52px}
 #pArt,.now-info .meta{cursor:pointer}
 
+/* more menu */
+.morelist{display:flex;flex-direction:column;gap:8px;max-width:560px}
+.morerow{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border:0;border-radius:16px;background:var(--card);color:var(--text);text-align:left;cursor:pointer}
+.morerow:hover{background:var(--card2)}
+.morerow>.ic:first-child{width:24px;height:24px;color:var(--accent);flex:none}
+.morerow .tt{flex:1;min-width:0;display:flex;flex-direction:column}
+.morerow .tt b{font-weight:600}
+.morerow .tt small{color:var(--muted);font-size:13px}
+.morerow>.ic:last-child{width:16px;height:16px;color:var(--muted);flex:none}
+
 /* create */
 .ctiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;max-width:640px;margin-bottom:8px}
 .ctile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:18px;border-radius:18px;border:0;cursor:pointer;background:var(--card);color:var(--text);transition:background .15s}
@@ -278,7 +294,7 @@ dialog.win.min{position:fixed;inset:auto auto 12px 12px;margin:0;width:280px;hei
 dialog.win.min .wbody{display:none}
 dialog.win.min .wbar{cursor:pointer}
 .pick .wbody{display:flex;flex-direction:column;overflow:hidden}
-@media(max-width:820px){dialog.win.min{bottom:150px}}
+@media(max-width:820px){dialog.win.min{bottom:172px}}
 dialog.win[open]{animation:winIn .26s cubic-bezier(.1,.9,.2,1)}
 dialog.win[open]::backdrop{animation:bdIn .26s ease}
 dialog.win.closing{animation:winOut .17s cubic-bezier(.7,0,.84,0) forwards}
@@ -287,6 +303,23 @@ dialog.win.closing::backdrop{animation:bdOut .17s ease forwards}
 @keyframes winOut{to{opacity:0;transform:scale(.94)}}
 @keyframes bdIn{from{opacity:0}to{opacity:1}}
 @keyframes bdOut{to{opacity:0}}
+
+/* queue, add-to, reorder */
+dialog.queue,dialog.addto{width:min(94vw,440px)}
+.qh{display:grid;place-items:center;width:28px;height:40px;margin-left:-6px;color:var(--muted);cursor:grab;touch-action:none;flex:none}
+.qh:active{cursor:grabbing}
+.qh .ic{width:18px;height:18px}
+.prow.dragging{background:var(--card2)!important;box-shadow:0 8px 24px rgba(0,0,0,.35);position:relative;z-index:2;transition:none!important}
+.qnow{margin-bottom:12px}
+.qnow small,.qhead b{font-size:13px;color:var(--muted);font-weight:600}
+.qhead{display:flex;align-items:center;justify-content:space-between;margin:8px 0 4px}
+.atsong{color:var(--muted);font-size:13px;margin-bottom:10px}
+.atnew{display:flex;gap:8px;margin-top:12px}
+.atnew input{flex:1;min-width:0;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit}
+.addto h3{font-size:13px;color:var(--muted);margin:14px 0 4px;font-weight:600}
+.nbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px}
+.hint{color:var(--muted);font-size:12px;margin:-4px 0 0 28px;max-width:52ch}
+.mopts{display:flex;flex-direction:column;gap:10px}
 
 /* full-screen now playing */
 .player,.np{touch-action:none;user-select:none;-webkit-user-select:none}
@@ -390,14 +423,19 @@ dialog.win.closing::backdrop{animation:bdOut .17s ease forwards}
   .player{grid-template-columns:minmax(0,1fr) minmax(280px,480px)}
 }
 @media(max-width:820px){
-  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"main" "player" "side";gap:6px;padding:6px max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top))}
-  .side{flex-direction:row;padding:6px;align-items:center;gap:0;overflow:visible}
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"main" "player";gap:6px;padding:6px max(6px,env(safe-area-inset-right)) calc(86px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top))}
+  .side{grid-area:auto;position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;
+    width:min(calc(100% - 40px),320px);height:62px;flex-direction:row;padding:6px;align-items:stretch;gap:0;overflow:visible;border-radius:999px;
+    background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);
+    border:1px solid var(--line);box-shadow:0 14px 38px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2)}
   .brand{display:none}
-  .nav{flex-direction:row;flex:1;justify-content:space-around;touch-action:pan-y;--pr:999px;gap:0}
-  .nb{flex-direction:column;gap:2px;font-size:10px;padding:6px 4px;align-items:center;justify-content:center;text-align:center}
-  .nb .ic{width:22px;height:22px}
-  .side-foot{margin:0;flex:none;flex-direction:row;gap:0}
-  .side-foot .nb{width:54px}
+  .nav{flex-direction:row;flex:1;justify-content:space-around;align-items:stretch;touch-action:pan-y;--pr:999px;gap:0}
+  .nb{flex:1;gap:0;padding:0;align-items:center;justify-content:center}
+  .nb span{display:none}
+  .nb .ic{width:26px;height:26px}
+  .side-foot{display:none}
+  .nb[data-v=create],.nb[data-v=library],.nb[data-v=liked],.nb[data-v=offline]{display:none}
+  .nb[data-v=more]{display:flex}
   .top{padding:10px 16px}
   #content{padding:4px 16px 32px}
   .player{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info ctrls" "seek seek";gap:2px 10px;padding:2px 8px}
@@ -418,7 +456,7 @@ dialog.win.closing::backdrop{animation:bdOut .17s ease forwards}
   .dtxt{align-self:stretch;text-align:left}
   .dact{padding:4px 20px 14px}
   .dbody{padding:0 14px 40px}
-  #toast{bottom:150px}
+  #toast{bottom:170px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.dsplash span{opacity:1;transform:none;filter:none}}
 </style>
@@ -474,12 +512,23 @@ dialog.win.closing::backdrop{animation:bdOut .17s ease forwards}
   </div>
 </dialog>
 
+<dialog class="win sett queue" id="queue" aria-label="Up next">
+  <div class="wbar"><span class="wico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="12" cy="16" r="8"/><circle cx="20" cy="16" r="8" opacity=".6"/></svg></span><span class="wtitle">Up next</span><span class="wbtns"></span></div>
+  <div class="wbody"><div class="qnow" id="qNow"></div><div class="qhead"><b>Next up</b><button class="btn ghost small" id="qClear">Clear</button></div><div id="qList"></div></div>
+</dialog>
+
+<dialog class="win sett addto" id="addto" aria-label="Add to…">
+  <div class="wbar"><span class="wico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="12" cy="16" r="8"/><circle cx="20" cy="16" r="8" opacity=".6"/></svg></span><span class="wtitle">Add to…</span><span class="wbtns"></span></div>
+  <div class="wbody"><p class="atsong" id="atSong"></p><button class="prow" data-a="next"><span class="add"></span><span class="tt"><b>Play next</b><small>Plays right after this song</small></span></button><button class="prow" data-a="queue"><span class="add"></span><span class="tt"><b>Add to queue</b><small>Plays after everything queued</small></span></button><h3>Playlists</h3><div id="atLists"></div><div class="atnew"><input id="atName" maxlength="60" placeholder="New playlist name" aria-label="New playlist name" autocomplete="off"><button class="btn small" id="atCreate">Create</button></div></div>
+</dialog>
+
 <div class="ytbox" id="ytbox" hidden><div id="ytplayer"></div></div>
 
 <dialog class="win sett" id="settings" aria-label="Settings">
   <div class="wbar"><span class="wico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="12" cy="16" r="8"/><circle cx="20" cy="16" r="8" opacity=".6"/></svg></span><span class="wtitle">Settings</span><span class="wbtns"></span></div>
   <div class="wbody">
   <div class="srow"><b>Appearance</b><button class="btn ghost" id="theme"></button></div>
+  <div class="srow" id="instRow" hidden><div><b>Install paired</b><small id="instTxt"></small></div><button class="btn ghost" id="instBtn">Install</button></div>
   <div class="srow"><b>Click sounds</b><button class="btn ghost" id="sfx" aria-pressed="true"></button></div>
   <div class="skey">
     <b>YouTube API key</b>
@@ -507,7 +556,7 @@ dialog.win.closing::backdrop{animation:bdOut .17s ease forwards}
       <button class="ib" id="nRepeat" aria-label="Repeat"></button>
     </div>
     <div class="nvol"><span id="nVolIc"></span><input type="range" id="nVol" min="0" max="1" step="0.01" aria-label="Volume"></div>
-    <button class="btn ghost nsong" id="nSong">Song page</button>
+    <div class="nbtns"><button class="btn ghost" id="nAdd">Add to…</button><button class="btn ghost" id="nQueue">Up next</button><button class="btn ghost" id="nSong">Song page</button></div>
   </div>
 </section>
 
@@ -544,6 +593,10 @@ const P={
   mute:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   back:'<path d="M15 5l-7 7 7 7"/>',
   check:'<path d="M5 12l5 5 9-10"/>',
+  more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  chev:'<path d="M9 5l7 7-7 7"/>',
+  queue:'<path d="M4 6h12M4 12h12M4 18h7M16 15l5 3-5 3z"/>',
+  grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   library:'<path d="M4 5v14M9 5v14"/><path d="M14 6.5l4.5 12.5"/>',
   expand:'<path d="M5 15l7-7 7 7"/>',
   down:'<path d="M5 9l7 7 7-7"/>',
@@ -744,13 +797,15 @@ let rt=0;
 const D={el:$('#detail'),stack:[],t:null,tok:0,pushed:0,skip:0,albumList:null};
 const NP={el:$('#np'),open:false,pushed:false,skip:false,after:null,g:null,sup:false,tok:0};
 
-const NAV=[['discover','home','Discover'],['search','search','Search'],['create','plus','Create'],['library','library','Library'],['liked','heart','Liked'],['offline','offline','Offline']];
-$('#nav').innerHTML=NAV.map(n=>`<button class="nb" data-v="${n[0]}">${icon(n[1])}<span>${n[2]}</span></button>`).join('');
+const NAV=[['discover','home','Home'],['search','search','Search'],['create','plus','Create'],['library','library','Library'],['liked','heart','Liked'],['offline','offline','Offline'],['more','more','More']];
+$('#nav').innerHTML=NAV.map(n=>`<button class="nb" data-v="${n[0]}" aria-label="${n[2]}" title="${n[2]}">${icon(n[1])}<span>${n[2]}</span></button>`).join('');
 const navEl=$('#nav'),pill=document.createElement('span');
 pill.className='pill';pill.setAttribute('aria-hidden','true');navEl.prepend(pill);
 let suppressClick=false,lastNav=null,drag=null;
 const isRow=()=>matchMedia('(max-width:820px)').matches;
-const navBtns=()=>[...navEl.querySelectorAll('.nb')];
+const navBtns=()=>[...navEl.querySelectorAll('.nb')].filter(b=>b.offsetParent!==null);
+const SECONDARY=['create','library','liked','offline'];
+const navKey=()=>isRow()&&(S.view==='more'||SECONDARY.includes(S.view))?'more':S.view;
 
 navEl.addEventListener('click',e=>{
   if(suppressClick)return;
@@ -766,12 +821,14 @@ function placePill(instant){
   if(instant){void pill.offsetWidth;pill.style.transition=''}
 }
 function markNav(){
-  navBtns().forEach(b=>b.classList.toggle('active',b.dataset.v===S.view));
+  const key=navKey();
+  navEl.querySelectorAll('.nb').forEach(b=>b.classList.toggle('active',b.dataset.v===key));
   const first=lastNav===null;
   placePill(first);
-  if(!first&&lastNav!==S.view){pill.classList.remove('pop');void pill.offsetWidth;pill.classList.add('pop')}
-  lastNav=S.view;
+  if(!first&&lastNav!==key){pill.classList.remove('pop');void pill.offsetWidth;pill.classList.add('pop')}
+  lastNav=key;
 }
+window.matchMedia('(max-width:820px)').addEventListener('change',()=>{if(!isRow()&&S.view==='more')go('discover');else markNav()});
 if(window.ResizeObserver)new ResizeObserver(()=>{if(!drag)placePill(true)}).observe(navEl);
 window.addEventListener('load',()=>placePill(true));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>placePill(true));
@@ -923,7 +980,7 @@ function bindList(root,tracks,open){
 }
 function render(){
   const my=++rt;markNav();$('#main').scrollTop=0;
-  ({discover:rDiscover,search:rSearch,create:rCreate,library:rLibrary,liked:rLiked,offline:rOffline})[S.view](my);
+  ({discover:rDiscover,search:rSearch,create:rCreate,library:rLibrary,more:rMore,liked:rLiked,offline:rOffline})[S.view](my);
   markNow();
 }
 $('#content').addEventListener('click',e=>{if(e.target.closest('.retry'))render()});
@@ -1002,7 +1059,7 @@ function showDetail(t){
     <div class="dart">${t.art?`<img alt="" src="${esc(big(t.art,600))}">`:`<span class="ph" style="--h:${hue(t.title)}">${icon('note')}</span>`}</div>
     <div class="dtxt"><small>${local?'Offline song':yt?'YouTube':'Song'}</small><h1>${esc(t.title)}</h1><p>${line}</p></div>
   </div>
-  <div class="dact"><button class="bigplay" id="dPlay"></button>${local?`<button class="btn ghost" id="dDel">${icon('trash')}Remove</button>`:`<button class="ib heart" id="dHeart" aria-label="Like"></button>`}${(!local&&!yt)?`<button class="btn ghost" id="dFull">${icon('video')}Full song</button>`:''}</div>
+  <div class="dact"><button class="bigplay" id="dPlay"></button>${local?`<button class="btn ghost" id="dDel">${icon('trash')}Remove</button>`:`<button class="ib heart" id="dHeart" aria-label="Like"></button>`}<button class="btn ghost" id="dAddTo">${icon('plus')}Add to…</button>${(!local&&!yt)?`<button class="btn ghost" id="dFull">${icon('video')}Full song</button>`:''}</div>
   <div class="dbody">
     <div class="dsec" id="dList">${local||yt?'':'<div class="sklines"><i class="skel"></i><i class="skel"></i><i class="skel"></i></div>'}</div>
     <div class="dsec" id="dMore"></div>
@@ -1018,6 +1075,7 @@ function showDetail(t){
   };
   const hb=$('#dHeart');if(hb)hb.onclick=()=>toggleLike(t);
   const fb=$('#dFull');if(fb)fb.onclick=()=>playFull(t);
+  const ab=$('#dAddTo');if(ab)ab.onclick=()=>openAddTo(t);
   const del=$('#dDel');
   if(del){
     let armed=0;
@@ -1088,7 +1146,7 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- player ---------- */
 let loadTok=0,objUrl=null;
-function play(list,i){S.queue=list;S.qi=i;load(list[i])}
+function play(list,i){S.queue=list.slice();S.qi=i;load(list[i])}
 async function load(t){
   const tok=++loadTok;S.cur=t;updatePlayer();
   try{
@@ -1131,7 +1189,7 @@ function updatePlayer(){
   $('#pArtist').textContent=t?t.artist:'Pick a song to start';
   $('#pArt').innerHTML=t?artInner(t,200):'';
   document.title=t?t.title+' – paired':'paired';
-  updateHeart();markNow();syncDetail();syncNP();placeYT();
+  updateHeart();markNow();syncDetail();syncNP();placeYT();drawQueue();
   if('mediaSession' in navigator&&t){
     try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album||'',artwork:t.art?[{src:big(t.art,512),sizes:'512x512',type:'image/jpeg'}]:[]})}catch(e){}
   }
@@ -1169,7 +1227,7 @@ audio.addEventListener('emptied',()=>{seek.value=0;setRange(seek);$('#tCur').tex
 audio.addEventListener('play',updatePlayBtn);audio.addEventListener('pause',updatePlayBtn);
 audio.addEventListener('ended',()=>{if(S.repeat===2){audio.currentTime=0;audio.play().catch(()=>{})}else step(1,true)});
 
-$('#vol').innerHTML='<button class="ib" id="bExpand" aria-label="Open full screen player">'+icon('expand')+'</button>'+icon('vol')+'<input type="range" id="volume" min="0" max="1" step="0.01" aria-label="Volume">';
+$('#vol').innerHTML='<button class="ib" id="bQueue" aria-label="Up next">'+icon('queue')+'</button><button class="ib" id="bExpand" aria-label="Open full screen player">'+icon('expand')+'</button>'+icon('vol')+'<input type="range" id="volume" min="0" max="1" step="0.01" aria-label="Volume">';
 const vol=$('#volume');vol.value=store.get('paired.vol',0.8);audio.volume=+vol.value;setRange(vol);setRange(seek);
 vol.addEventListener('input',()=>{audio.volume=+vol.value;setRange(vol);store.set('paired.vol',+vol.value)});
 
@@ -1198,6 +1256,9 @@ $('#nHeart').onclick=()=>{if(S.cur)toggleLike(S.cur)};
 $('#nClose').onclick=()=>closeNP();
 $('#nSong').onclick=()=>{const t=S.cur;if(!t)return;NP.after=()=>openDetail(t);closeNP()};
 $('#bExpand').onclick=()=>openNP();
+$('#bQueue').onclick=()=>openQueue();
+$('#nQueue').onclick=()=>openQueue();
+$('#nAdd').onclick=()=>openAddTo(S.cur);
 
 nSeek.addEventListener('pointerdown',()=>{nDrag=true});
 window.addEventListener('pointerup',()=>{nDrag=false});
@@ -1222,6 +1283,7 @@ function syncNP(){
   const t=S.cur;if(!t)return;
   $('#nTitle').textContent=t.title;$('#nArtist').textContent=t.artist;
   NP.el.classList.toggle('yt',t.kind==='youtube');
+  $('#nAdd').style.display=t.kind==='mix'?'none':'';
   $('#nArt').innerHTML=t.art?`<img alt="" src="${esc(big(t.art,600))}">`:`<span class="ph" style="--h:${hue(t.title)}">${icon('note')}</span>`;
   const tok=++NP.tok;
   artTint(t).then(c=>{if(tok===NP.tok)NP.el.style.setProperty('--ntint',c.join(' '))});
@@ -1496,18 +1558,26 @@ function matchGain(b){
 }
 
 /* ---- the plan: when each song starts and where every blend happens ---- */
-function planMix(M,durOf){
-  const n=M.songs.length,segs=[],T=[];let abs=0;
+function planMix(M,durOf,infoOf){
+  const n=M.songs.length,segs=[],T=[];let abs=0,eff=null;
+  const okInfo=i=>{const f=M.tempo&&infoOf?infoOf(i):null;return f&&f.conf>=TEMPO_MIN&&f.bpm>0?f:null};
+  const snap=(f,t)=>{const P=60/f.bpm;return Math.max(0,f.phase+Math.round((t-f.phase)/P)*P)};
   for(let i=0;i<n;i++){
-    const d=durOf(i)||30,from=clamp(M.songs[i].from||0,0,Math.max(0,d-1)),sg={i,from,abs0:abs,dur:d};
+    const d=durOf(i)||30,inf=okInfo(i);
+    let from=clamp(M.songs[i].from||0,0,Math.max(0,d-1)),rate=1;
+    if(inf&&i>0&&eff)rate=clamp(eff/inf.bpm,.88,1.14);
+    if(inf&&i>0)from=clamp(snap(inf,from),0,Math.max(0,d-1));
+    const sg={i,from,abs0:abs,dur:d,rate};
     if(i<n-1){
       const tr=M.trans[i],len=tr.style==='cut'?.02:clamp(tr.len||6,.5,20);
-      const at=tr.at==null?Math.max(from,d-len):clamp(tr.at,from+.5,d);
-      const t=abs+(at-from);
+      let at=tr.at==null?Math.max(from,d-len):clamp(tr.at,from+.5,d);
+      if(inf)at=clamp(snap(inf,at),from+.5,d);
+      const t=abs+(at-from)/rate;
       sg.end=t+len;sg.at=at;
       T.push({t,len,style:tr.style,amt:tr.amt==null?50:tr.amt});
       abs=t;
-    }else sg.end=abs+(d-from);
+    }else sg.end=abs+(d-from)/rate;
+    if(inf)eff=inf.bpm*rate;
     segs.push(sg);
   }
   return {segs,T,total:segs[n-1].end};
@@ -1524,7 +1594,7 @@ async function renderMix(M){
   if(!OAC)throw mixErr('nosupport');
   if(M.songs.length<2)throw mixErr('few');
   const bufs=await Promise.all(M.songs.map(getBuf));
-  const plan=planMix(M,i=>bufs[i].duration);
+  const plan=planMix(M,i=>bufs[i].duration,i=>bpmOfBuf(bufs[i]));
   if(plan.total>900)throw mixErr('long');
   const SR=44100,ctx=new OAC(2,Math.ceil((plan.total+.3)*SR),SR);
   const master=ctx.createGain(),comp=ctx.createDynamicsCompressor();
@@ -1537,6 +1607,7 @@ async function renderMix(M){
     const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=22050;
     const fin=ctx.createGain(),fout=ctx.createGain();
     src.connect(norm);norm.connect(hp);hp.connect(lp);lp.connect(fin);fin.connect(fout);fout.connect(master);
+    src.playbackRate.value=sg.rate;
     src.start(sg.abs0,sg.from);
     if(i<plan.segs.length-1)src.stop(sg.end+.05);
     return {src,hp,lp,fin,fout};
@@ -1574,7 +1645,7 @@ async function renderMix(M){
         n.fin.gain.setValueAtTime(0,t);n.fin.gain.setValueAtTime(0,t+L*.2);n.fin.gain.linearRampToValueAtTime(1,t+L*.9);
         break}
       case 'tape':
-        o.src.playbackRate.setValueAtTime(1,t);o.src.playbackRate.exponentialRampToValueAtTime(.04,t+L*.85);
+        o.src.playbackRate.setValueAtTime(plan.segs[i].rate,t);o.src.playbackRate.exponentialRampToValueAtTime(.04*plan.segs[i].rate,t+L*.85);
         o.lp.frequency.setValueAtTime(20000,t);o.lp.frequency.exponentialRampToValueAtTime(1200,t+L*.8);
         o.fout.gain.setValueAtTime(1,t+L*.55);o.fout.gain.linearRampToValueAtTime(0,t+L*.9);
         n.fin.gain.setValueAtTime(0,t);n.fin.gain.setValueAtTime(0,t+L*.3);n.fin.gain.linearRampToValueAtTime(1,t+L*.8);
@@ -1598,7 +1669,7 @@ function wavBlob(buf){
   return new Blob([ab],{type:'audio/wav'});
 }
 function mixAudio(M){
-  const key=JSON.stringify([M.songs.map(x=>[x.id,x.from||0]),M.trans,M.match]);
+  const key=JSON.stringify([M.songs.map(x=>[x.id,x.from||0]),M.trans,M.match,!!M.tempo]);
   if(MIXC.has(key))return MIXC.get(key);
   const p=renderMix(M).then(r=>({url:URL.createObjectURL(r.blob),blob:r.blob,dur:r.dur}));
   MIXC.set(key,p);p.catch(()=>MIXC.delete(key));
@@ -1665,6 +1736,23 @@ $('#pkQ').addEventListener('input',()=>{clearTimeout(pkT);pkT=setTimeout(pkRende
 $('#pkQ').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(pkT);pkRender()}});
 
 /* ---- Create hub ---- */
+function rMore(){
+  const c=$('#content'),pl=(n,w)=>n+' '+w+(n===1?'':'s');
+  const rows=[
+    ['create','plus','Create','Make a playlist or a PlayMix'],
+    ['library','library','Library',pl(S.lists.length,'playlist')+' · '+pl(S.mixes.length,'PlayMix').replace('PlayMixs','PlayMixes')],
+    ['liked','heart','Liked songs',pl(S.likes.length,'song')],
+    ['offline','offline','Offline',pl(S.local.length,'song')],
+    ['queue','queue','Up next','See and change what plays next'],
+    ['settings','gear','Settings','Appearance, sounds, YouTube key and install']
+  ];
+  c.innerHTML=head('More','')+'<div class="morelist">'+rows.map(r=>`<button class="morerow" data-m="${r[0]}">${icon(r[1])}<span class="tt"><b>${r[2]}</b><small>${esc(r[3])}</small></span>${icon('chev')}</button>`).join('')+'</div>';
+  $('.morelist',c).addEventListener('click',e=>{
+    const b=e.target.closest('.morerow');if(!b)return;
+    const m=b.dataset.m;
+    if(m==='settings')openSettings();else if(m==='queue')openQueue();else go(m);
+  });
+}
 function rCreate(){
   const p=S.cv.page,own=S.cv.from!=='library';
   if(p==='mix'&&own)rMixEditor();else if(p==='list'&&own)rListEditor();else rCreateHub();
@@ -1741,10 +1829,10 @@ function saveList(L){
 }
 function rListEditor(){
   const L=S.cv.list,c=$('#content');
-  c.innerHTML=`<button class="btn ghost smallall cback" id="cBack">${icon('back')}Create</button><div class="ced"><input class="cname" id="cName" maxlength="60" placeholder="Name your playlist" aria-label="Playlist name" value="${esc(L.name)}"><p class="csub" id="lSub"></p><div class="cact"><button class="btn" id="lPlay">${icon('play')}Play</button><button class="btn ghost" id="lAdd">${icon('plus')}Add songs</button><button class="btn ghost" id="lDel">Delete</button></div><div id="lSongs"></div></div>`;
+  c.innerHTML=`<button class="btn ghost small cback" id="cBack">${icon('back')}${S.cv.from==='library'?'Library':'Create'}</button><div class="ced"><input class="cname" id="cName" maxlength="60" placeholder="Name your playlist" aria-label="Playlist name" value="${esc(L.name)}"><p class="csub" id="lSub"></p><div class="cact"><button class="btn" id="lPlay">${icon('play')}Play</button><button class="btn ghost" id="lAdd">${icon('plus')}Add songs</button><button class="btn ghost" id="lShare">Share</button><button class="btn ghost" id="lDel">Delete</button></div><div id="lSongs"></div></div>`;
   const draw=()=>{
     $('#lSub').textContent=L.songs.length?L.songs.length+(L.songs.length===1?' song':' songs'):'Nothing here yet. Add some songs.';
-    $('#lSongs').innerHTML=L.songs.map((t,i)=>`<div class="prow" data-i="${i}" tabindex="0" role="button" aria-label="Play ${esc(t.title)}"><span class="sm">${artInner(t,100)}</span><span class="tt"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span><button class="ib" data-a="rm" aria-label="Remove ${esc(t.title)}">${icon('trash')}</button></div>`).join('');
+    $('#lSongs').innerHTML=L.songs.map((t,i)=>`<div class="prow" data-i="${i}" tabindex="0" role="button" aria-label="Play ${esc(t.title)}"><span class="qh" aria-hidden="true">${icon('grip')}</span><span class="sm">${artInner(t,100)}</span><span class="tt"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span><button class="ib" data-a="rm" aria-label="Remove ${esc(t.title)}">${icon('trash')}</button></div>`).join('');
     markNow();
   };
   $('#cBack').onclick=()=>{S.cv={page:'hub'};render()};
@@ -1758,7 +1846,9 @@ function rListEditor(){
   };
   const box=$('#lSongs');
   const act=(row,rm)=>{const i=+row.dataset.i;if(rm){L.songs.splice(i,1);saveList(L);draw()}else play(L.songs,i)};
-  box.addEventListener('click',e=>{const row=e.target.closest('.prow');if(row)act(row,!!e.target.closest('[data-a=rm]'))});
+  box.addEventListener('click',e=>{if(e.target.closest('.qh'))return;const row=e.target.closest('.prow');if(row)act(row,!!e.target.closest('[data-a=rm]'))});
+  sortable(box,'.prow',(f,t)=>{const x=L.songs.splice(f,1)[0];L.songs.splice(t,0,x);saveList(L);draw()});
+  $('#lShare').onclick=()=>shareList(L);
   box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('prow'))act(e.target,false)});
   draw();
 }
@@ -1771,7 +1861,7 @@ function syncTrans(M){
 }
 function loadSong(t){
   getBuf(t).then(b=>{
-    DUR.set(t.id,b.duration);if(!PEAK.has(t.id))PEAK.set(t.id,peaks(b,500));ERR.delete(t.id);
+    DUR.set(t.id,b.duration);BPM.set(t.id,bpmOfBuf(b));if(!PEAK.has(t.id))PEAK.set(t.id,peaks(b,500));ERR.delete(t.id);
     if(inMixEditor()){drawSongs();drawTL()}
   }).catch(e=>{ERR.set(t.id,mixErrMsg(e,t));if(inMixEditor())drawSongs()});
 }
@@ -1794,7 +1884,7 @@ function drawSongs(){
     if(!s)h+=`<div class="mcard empty"><button class="btn ghost small" data-a="add" data-i="${i}">${icon('plus')}Add song ${i+1}</button></div>`;
     else{
       const D=DUR.get(s.id),err=ERR.get(s.id);
-      h+=`<div class="mcard"><div class="mrow"><span class="sm">${artInner(s,100)}</span><span class="tt"><b>${esc(s.title)}</b><small>Song ${i+1} · ${esc(s.artist)}</small></span><button class="btn ghost small" data-a="swap" data-i="${i}">Change</button><button class="ib" data-a="rm" data-i="${i}" aria-label="Remove ${esc(s.title)}">${icon('trash')}</button></div>`+
+      h+=`<div class="mcard"><div class="mrow"><span class="sm">${artInner(s,100)}</span><span class="tt"><b>${esc(s.title)}</b><small>Song ${i+1} · ${esc(s.artist)}${bpmTxt(s)}</small></span><button class="btn ghost small" data-a="swap" data-i="${i}">Change</button><button class="ib" data-a="rm" data-i="${i}" aria-label="Remove ${esc(s.title)}">${icon('trash')}</button></div>`+
         (err?`<p class="msg">${esc(err)}</p>`:`<label class="msl"><span>Start at</span><input type="range" data-k="from" data-i="${i}" min="0" max="${D?Math.max(0,D-1):0}" step=".5" value="${s.from||0}"${D?'':' disabled'}><output>${fmt(s.from||0)}</output></label>`)+`</div>`;
     }
     if(i<slots-1)h+=(M.songs[i]&&M.songs[i+1])?transHTML(M,i):'<div class="mtr dim"><h3>Blend</h3><small>Add both songs to set up how they blend.</small></div>';
@@ -1833,7 +1923,7 @@ function drawTL(){
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
   const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
   if(!ok)return;
-  const light=document.documentElement.dataset.theme==='light',plan=planMix(M,i=>DUR.get(M.songs[i].id)),tot=Math.max(1,plan.total),px=t=>t/tot*W,lane=(H-12)/2;
+  const light=document.documentElement.dataset.theme==='light',plan=planMix(M,i=>DUR.get(M.songs[i].id),i=>BPM.get(M.songs[i].id)),tot=Math.max(1,plan.total),px=t=>t/tot*W,lane=(H-12)/2;
   plan.T.forEach(t=>{
     x.fillStyle='rgba(255,59,92,.16)';x.fillRect(px(t.t),0,Math.max(2,px(t.len)),H);
     x.fillStyle=light?'#1d1d1f':'#f5f5f7';x.font='600 11px system-ui,sans-serif';
@@ -1846,7 +1936,7 @@ function drawTL(){
     if(pk){
       x.fillStyle=`hsla(${h},70%,${light?34:72}%,.95)`;
       for(let xx=Math.floor(x0);xx<x1;xx+=2){
-        const u=sg.from+(xx-x0)/W*tot,idx=clamp(Math.floor(u/sg.dur*pk.length),0,pk.length-1),amp=pk[idx]*(lane/2-3);
+        const u=sg.from+(xx-x0)/W*tot*sg.rate,idx=clamp(Math.floor(u/sg.dur*pk.length),0,pk.length-1),amp=pk[idx]*(lane/2-3);
         x.fillRect(xx,y0+lane/2-amp,1.4,Math.max(1,amp*2));
       }
     }
@@ -1869,18 +1959,19 @@ function saveMix(M){
 function rMixEditor(){
   const M=S.cv.mix,c=$('#content');
   syncTrans(M);
-  c.innerHTML=`<button class="btn ghost smallall cback" id="cBack">${icon('back')}Create</button>
+  c.innerHTML=`<button class="btn ghost small cback" id="cBack">${icon('back')}${S.cv.from==='library'?'Library':'Create'}</button>
 <div class="ced">
   <input class="cname" id="cName" maxlength="60" placeholder="Name your mix" aria-label="Mix name" value="${esc(M.name)}">
   <p class="csub">Add two or more songs, then choose how each one blends into the next.</p>
   <div class="tl"><canvas id="tlc" height="130"></canvas><i class="tlp" id="tlp"></i><span class="tlE" id="tlE"></span></div>
   <div id="mSongs"></div>
-  <div class="mopts"><label class="chk"><input type="checkbox" id="mMatch"> Match volume between songs</label></div>
+  <div class="mopts"><label class="chk"><input type="checkbox" id="mMatch"> Match volume between songs</label><label class="chk"><input type="checkbox" id="mTempo"> Match tempo and snap to the beat</label><p class="hint">Speeds songs up or down a little so their beats line up. This shifts the pitch slightly.</p></div>
   <div class="cact" id="mAct">
     <button class="btn" id="mPlay">${icon('play')}Play mix</button>
     <button class="btn ghost" id="mSave">Save</button>
     <button class="btn ghost" id="mOff">Save to Offline</button>
     <button class="btn ghost" id="mDl">Download</button>
+    <button class="btn ghost" id="mShare">Share</button>
     <button class="btn ghost" id="mDel">Delete</button>
   </div>
   <p class="msg" id="mMsg"></p>
@@ -1888,6 +1979,7 @@ function rMixEditor(){
   $('#cBack').onclick=()=>{S.cv={page:'hub'};render()};
   $('#cName').addEventListener('input',e=>{M.name=e.target.value});
   const mm=$('#mMatch');mm.checked=M.match!==false;mm.onchange=()=>{M.match=mm.checked};
+  const mt=$('#mTempo');mt.checked=!!M.tempo;mt.onchange=()=>{M.tempo=mt.checked;drawTL()};
   const busy=async fn=>{
     const btns=document.querySelectorAll('#mAct button');btns.forEach(b=>b.disabled=true);
     $('#mMsg').textContent='Mixing…';
@@ -1913,6 +2005,7 @@ function rMixEditor(){
     a.href=r.url;a.download=((M.name||'PlayMix').replace(/[^\w\- ]+/g,'').trim()||'PlayMix')+'.wav';
     document.body.appendChild(a);a.click();a.remove();
   });
+  $('#mShare').onclick=()=>shareMix(M);
   let armed=0;const del=$('#mDel');
   del.onclick=()=>{
     if(armed){S.mixes=S.mixes.filter(x=>x.id!==M.id);store.set('paired.mixes',S.mixes);S.cv={page:'hub'};render();return}
@@ -2024,6 +2117,206 @@ function initWin(d){
 document.querySelectorAll('dialog.win').forEach(initWin);
 $('#sDone').onclick=()=>closeWin($('#settings'));
 
+/* ---------- tempo detection ---------- */
+const TEMPO_MIN=1.5,BPM=new Map(),BPMB=new WeakMap();
+const bpmTxt=s=>{const b=BPM.get(s.id);return b&&b.conf>=TEMPO_MIN?' · ≈'+Math.round(b.bpm)+' BPM':''};
+function bpmOfBuf(b){let r=BPMB.get(b);if(r===undefined){r=detectBPM(b);BPMB.set(b,r)}return r}
+function detectBPM(b){
+  try{
+    const sr=b.sampleRate,d=b.getChannelData(0),hop=Math.max(1,Math.round(sr/100)),n=Math.floor(d.length/hop);
+    if(n<300)return null;
+    const env=new Float32Array(n);
+    for(let i=0;i<n;i++){let sum=0,c=0;const o=i*hop;for(let j=0;j<hop;j+=2){const x=d[o+j];sum+=x*x;c++}env[i]=Math.log1p(40*Math.sqrt(sum/c))}
+    const on=new Float32Array(n);
+    for(let i=1;i<n;i++){const v=env[i]-env[i-1];on[i]=v>0?v:0}
+    const fps=sr/hop,lo=Math.floor(fps*60/180),hi=Math.ceil(fps*60/70),ac=new Float32Array(hi+3);
+    for(let L=lo-1;L<=hi+1;L++){let sum=0;for(let i=0;i+L<n;i++)sum+=on[i]*on[i+L];ac[L]=sum/(n-L)}
+    let best=lo,bv=-1,tot=0,cnt=0;
+    for(let L=lo;L<=hi;L++){
+      const bpm=60*fps/L,w=Math.exp(-Math.pow(Math.log2(bpm/120),2)/(2*.6*.6)),v=ac[L]*w;
+      tot+=ac[L];cnt++;if(v>bv){bv=v;best=L}
+    }
+    const y0=ac[best-1],y1=ac[best],y2=ac[best+1],den=y0-2*y1+y2,P=best+(den?.5*(y0-y2)/den:0);
+    const conf=ac[best]/((tot/cnt)||1e-9);
+    let bo=-1,bestO=0;
+    for(let o=0;o<Math.round(P);o++){let sum=0,k=0;for(let t=o;t<n;t+=P){sum+=on[Math.min(n-1,Math.round(t))];k++}sum/=k;if(sum>bo){bo=sum;bestO=o}}
+    return {bpm:60*fps/P,phase:bestO/fps,conf};
+  }catch(e){return null}
+}
+
+/* ---------- drag to reorder ---------- */
+function sortable(box,rowSel,onMove){
+  box.addEventListener('pointerdown',e=>{
+    const h=e.target.closest('.qh');if(!h||!box.contains(h))return;
+    const row=h.closest(rowSel);if(!row)return;
+    e.preventDefault();
+    const rows=[...box.querySelectorAll(rowSel)],from=rows.indexOf(row),rects=rows.map(r=>r.getBoundingClientRect()),y0=e.clientY;
+    let to=from;
+    row.classList.add('dragging');
+    try{h.setPointerCapture(e.pointerId)}catch(x){}
+    const move=ev=>{
+      const dy=ev.clientY-y0,cy=rects[from].top+rects[from].height/2+dy;
+      row.style.transform='translateY('+dy+'px)';
+      let bd=Infinity;
+      rects.forEach((r,i)=>{const dd=Math.abs(r.top+r.height/2-cy);if(dd<bd){bd=dd;to=i}});
+      rows.forEach((r,i)=>{
+        if(i===from)return;
+        let sh=0;
+        if(from<to&&i>from&&i<=to)sh=-rects[from].height;
+        if(from>to&&i<from&&i>=to)sh=rects[from].height;
+        r.style.transition='transform .15s';r.style.transform=sh?'translateY('+sh+'px)':'';
+      });
+    };
+    const done=ev=>{
+      h.removeEventListener('pointermove',move);h.removeEventListener('pointerup',done);h.removeEventListener('pointercancel',done);
+      rows.forEach(r=>{r.style.transform='';r.style.transition=''});row.classList.remove('dragging');
+      if(ev.type==='pointerup'&&to!==from)onMove(from,to);
+    };
+    h.addEventListener('pointermove',move);h.addEventListener('pointerup',done);h.addEventListener('pointercancel',done);
+  });
+}
+
+/* ---------- up next queue ---------- */
+function queueNext(t){if(!S.cur||!S.queue.length){play([t],0);return}S.queue.splice(S.qi+1,0,t);drawQueue()}
+function queueAdd(t){if(!S.cur||!S.queue.length){play([t],0);return}S.queue.push(t);drawQueue()}
+function openQueue(){
+  const d=$('#queue');
+  if(d.open){if(d._min)winRestore(d);return}
+  openWin(d);drawQueue();
+}
+function drawQueue(){
+  const d=$('#queue');if(!d||(!d.open&&!d._min))return;
+  const now=S.cur;
+  $('#qNow').innerHTML=now?'<small>Now playing</small><div class="prow"><span class="sm">'+artInner(now,100)+'</span><span class="tt"><b>'+esc(now.title)+'</b><small>'+esc(now.artist)+'</small></span></div>':'<p class="msg">Nothing is playing yet.</p>';
+  const base=S.qi+1,up=S.queue.slice(base);
+  $('#qList').innerHTML=up.length?up.map((t,k)=>`<div class="prow qrow" data-i="${base+k}" tabindex="0" role="button" aria-label="Play ${esc(t.title)}"><span class="qh" aria-hidden="true">${icon('grip')}</span><span class="sm">${artInner(t,100)}</span><span class="tt"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span><button class="ib" data-a="rm" aria-label="Remove ${esc(t.title)}">${icon('trash')}</button></div>`).join(''):'<p class="msg">Nothing queued. Use “Add to…” on a song to line it up.</p>';
+}
+(function(){
+  const list=$('#qList');
+  const go1=row=>{const i=+row.dataset.i;S.qi=i;load(S.queue[i])};
+  list.addEventListener('click',e=>{
+    if(e.target.closest('.qh'))return;
+    const row=e.target.closest('.qrow');if(!row)return;
+    if(e.target.closest('[data-a=rm]')){S.queue.splice(+row.dataset.i,1);drawQueue()}else go1(row);
+  });
+  list.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('qrow'))go1(e.target)});
+  sortable(list,'.qrow',(f,t)=>{const base=S.qi+1,x=S.queue.splice(base+f,1)[0];S.queue.splice(base+t,0,x);drawQueue()});
+  $('#qClear').onclick=()=>{S.queue.length=Math.min(S.queue.length,S.qi+1);drawQueue()};
+})();
+
+/* ---------- add to… ---------- */
+const AT={t:null};
+function openAddTo(t){
+  if(!t||t.kind==='mix')return;
+  AT.t=lite(t);
+  $('#atSong').textContent=t.title+' – '+t.artist;
+  $('#atName').value='';drawAddTo();openWin($('#addto'));
+}
+function drawAddTo(){
+  $('#atLists').innerHTML=S.lists.length?S.lists.map(l=>`<button class="prow" data-id="${esc(l.id)}"><span class="sm">${artInner({title:l.name,art:(l.songs[0]||{}).art},100)}</span><span class="tt"><b>${esc(l.name)}</b><small>${l.songs.length} song${l.songs.length===1?'':'s'}</small></span><span class="add">${icon('plus')}</span></button>`).join(''):'<p class="msg">No playlists yet. Name one below.</p>';
+}
+(function(){
+  const d=$('#addto');
+  const finish=msg=>closeWin(d,()=>toast(msg));
+  d.addEventListener('click',e=>{
+    const b=e.target.closest('.prow');if(!b||!AT.t)return;
+    if(b.dataset.a==='next'){queueNext(AT.t);finish('Playing next');return}
+    if(b.dataset.a==='queue'){queueAdd(AT.t);finish('Added to queue');return}
+    const l=S.lists.find(x=>x.id===b.dataset.id);if(!l)return;
+    if(l.songs.some(x=>x.id===AT.t.id)){finish('Already in “'+l.name+'”');return}
+    l.songs.push(AT.t);store.set('paired.playlists',S.lists);finish('Added to “'+l.name+'”');
+  });
+  const make=()=>{
+    if(!AT.t)return;
+    const name=$('#atName').value.trim()||'My playlist #'+(S.lists.length+1);
+    S.lists.unshift({id:'l'+Date.now().toString(36),name,songs:[AT.t]});
+    store.set('paired.playlists',S.lists);finish('Added to new playlist “'+name+'”');
+  };
+  $('#atCreate').onclick=make;
+  $('#atName').addEventListener('keydown',e=>{if(e.key==='Enter')make()});
+  document.querySelectorAll('#addto .prow[data-a]').forEach(b=>{
+    $('.add',b).innerHTML=icon(b.dataset.a==='next'?'next':'queue');
+  });
+})();
+
+/* ---------- sharing ---------- */
+const b64u=str=>btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=str=>decodeURIComponent(escape(atob(str.replace(/-/g,'+').replace(/_/g,'/'))));
+const packSongs=songs=>songs.filter(x=>x.kind!=='local'&&x.kind!=='mix').map(x=>x.kind==='youtube'?{y:x.vid,t:x.title,a:x.artist,f:x.from||0}:{i:String(x.id).slice(1),t:x.title,a:x.artist,f:x.from||0});
+async function shareUrl(url,title){
+  try{if(navigator.share){await navigator.share({title,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){window.prompt('Copy this link',url)}
+}
+const baseUrl=()=>location.href.split('#')[0];
+function shareMix(M){
+  if(M.songs.length<2){toast('Add two songs first.');return}
+  if(M.songs.some(x=>x.kind==='local')){toast('Mixes with offline songs can’t be shared. Swap them for iTunes songs first.');return}
+  const o={n:M.name,s:packSongs(M.songs),t:M.trans.map(t=>({y:t.style,l:t.len,a:t.at,m:t.amt})),m:M.match===false?0:1,p:M.tempo?1:0};
+  shareUrl(baseUrl()+'#mix='+b64u(JSON.stringify(o)),M.name||'PlayMix');
+}
+function shareList(L){
+  const songs=packSongs(L.songs);
+  if(!songs.length){toast('Add some songs first.');return}
+  if(songs.length<L.songs.length)toast('Offline songs are left out of shared playlists.');
+  shareUrl(baseUrl()+'#list='+b64u(JSON.stringify({n:L.name,s:songs})),L.name||'Playlist');
+}
+async function importHash(){
+  const m=location.hash.match(/^#(mix|list)=(.+)$/);if(!m)return;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  let o;
+  try{o=JSON.parse(unb64u(m[2]))}catch(e){toast('That shared link looks broken.');return}
+  try{
+    const ids=(o.s||[]).filter(x=>x.i).map(x=>x.i),found={};
+    if(ids.length){
+      const d=await getJSON('https://itunes.apple.com/lookup?id='+ids.join(',')+'&entity=song');
+      (d.results||[]).filter(okSong).forEach(r=>{found[r.trackId]=mapSong(r)});
+    }
+    let missing=0;
+    const songs=(o.s||[]).map(x=>{
+      if(x.y){const t=lite(mapYT(x.y,x.t,x.a));t.from=x.f||0;return t}
+      const f=found[x.i];if(!f){missing++;return null}
+      const t=lite(f);t.from=x.f||0;return t;
+    }).filter(Boolean);
+    if(!songs.length){toast('None of the songs in that link are available any more.');return}
+    if(m[1]==='mix'){
+      const M={id:'m'+Date.now().toString(36),name:o.n||'Shared PlayMix',songs,trans:(o.t||[]).map(t=>({style:t.y||'fade',len:t.l||6,at:t.a==null?null:t.a,amt:t.m==null?50:t.m})),match:o.m!==0,tempo:!!o.p};
+      syncTrans(M);S.cv={page:'mix',mix:M,from:'library'};S.view='library';render();
+      toast(missing?missing+' song(s) are no longer available. Tap Save to keep this mix.':'Shared PlayMix opened. Tap Save to keep it.');
+    }else{
+      const L={id:'l'+Date.now().toString(36),name:o.n||'Shared playlist',songs};
+      saveList(L);S.cv={page:'list',list:L,from:'library'};S.view='library';render();
+      toast(missing?missing+' song(s) are no longer available.':'Shared playlist saved to your Library.');
+    }
+  }catch(e){toast('Couldn’t open that shared link.')}
+}
+
+/* ---------- install as an app + offline ---------- */
+(function(){
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
+  const row=$('#instRow'),txt=$('#instTxt'),btn=$('#instBtn');
+  let evt=null;
+  if(standalone)return;
+  window.addEventListener('beforeinstallprompt',e=>{
+    e.preventDefault();evt=e;
+    txt.textContent='Opens like an app and works without a connection.';
+    btn.style.display='';row.hidden=false;
+  });
+  window.addEventListener('appinstalled',()=>{row.hidden=true;evt=null;toast('paired is installed')});
+  btn.onclick=async()=>{
+    if(!evt)return;
+    evt.prompt();
+    try{await evt.userChoice}catch(e){}
+    evt=null;row.hidden=true;
+  };
+  if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){
+    txt.textContent='In Safari, tap the Share button, then “Add to Home Screen”.';
+    btn.style.display='none';row.hidden=false;
+  }
+})();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+}
+
 /* ---------- search box ---------- */
 const q=$('#q');let qt;
 async function playLink(p){
@@ -2106,6 +2399,7 @@ setSfx(sfx.on);
 /* ---------- start ---------- */
 render();
 loadLocal().then(()=>{if(S.view==='offline')render()}).catch(()=>{});
+importHash();window.addEventListener('hashchange',importHash);
 </script>
 </body>
 </html>

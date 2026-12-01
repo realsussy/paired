@@ -22,6 +22,7 @@ html,body{height:100%}
   --canvas:#000;--panel:#121212;--card:#1c1c1f;--card2:#2a2a2e;
   --hover:rgba(255,255,255,.07);--text:#f5f5f7;--muted:#a1a1aa;--line:rgba(255,255,255,.09);
   --accent:#ff3b5c;--glass:rgba(18,18,18,.82);--r:14px;
+  --sab:min(34px,env(safe-area-inset-bottom,0px));
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
 [data-theme=light]{
@@ -34,7 +35,7 @@ body{
   font:15px/1.4 var(--font);background:var(--canvas);color:var(--text);
   display:grid;grid-template-columns:236px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
   grid-template-areas:"side main" "player player";gap:8px;
-  height:100dvh;padding:8px 8px max(8px,env(safe-area-inset-bottom));padding-top:max(8px,env(safe-area-inset-top));
+  height:100vh;height:100dvh;padding:8px 8px max(8px,var(--sab));padding-top:max(8px,env(safe-area-inset-top));
   -webkit-font-smoothing:antialiased;overflow:hidden;
 }
 button{font:inherit;color:inherit}
@@ -294,7 +295,7 @@ dialog.win.min{position:fixed;inset:auto auto 12px 12px;margin:0;width:280px;hei
 dialog.win.min .wbody{display:none}
 dialog.win.min .wbar{cursor:pointer}
 .pick .wbody{display:flex;flex-direction:column;overflow:hidden}
-@media(max-width:820px){dialog.win.min{bottom:172px}}
+@media(max-width:820px){dialog.win.min{bottom:150px}}
 dialog.win[open]{animation:winIn .26s cubic-bezier(.1,.9,.2,1)}
 dialog.win[open]::backdrop{animation:bdIn .26s ease}
 dialog.win.closing{animation:winOut .17s cubic-bezier(.7,0,.84,0) forwards}
@@ -324,7 +325,7 @@ dialog.queue,dialog.addto{width:min(94vw,440px)}
 /* full-screen now playing */
 .player,.np{touch-action:none;user-select:none;-webkit-user-select:none}
 .np{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;color:#fff;background:#0b0b0d;overflow:hidden;
-  padding:max(14px,env(safe-area-inset-top)) 24px max(18px,env(safe-area-inset-bottom));
+  padding:max(14px,env(safe-area-inset-top)) 24px max(18px,var(--sab));
   transform:translateY(100%);visibility:hidden;will-change:transform;
   transition:transform .5s cubic-bezier(.32,.72,0,1),visibility 0s .5s}
 .np.open{transform:none;visibility:visible;transition:transform .5s cubic-bezier(.32,.72,0,1)}
@@ -423,11 +424,10 @@ dialog.queue,dialog.addto{width:min(94vw,440px)}
   .player{grid-template-columns:minmax(0,1fr) minmax(280px,480px)}
 }
 @media(max-width:820px){
-  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"main" "player";gap:6px;padding:6px max(6px,env(safe-area-inset-right)) calc(86px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top))}
-  .side{grid-area:auto;position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;
-    width:min(calc(100% - 40px),320px);height:62px;flex-direction:row;padding:6px;align-items:stretch;gap:0;overflow:visible;border-radius:999px;
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"main" "player" "side";gap:6px;padding:6px max(6px,env(safe-area-inset-right)) max(10px,var(--sab)) max(6px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top))}
+  .side{grid-area:side;justify-self:center;width:min(100%,320px);height:62px;flex-direction:row;padding:6px;align-items:stretch;gap:0;overflow:visible;border-radius:999px;
     background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);
-    border:1px solid var(--line);box-shadow:0 14px 38px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2)}
+    border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.2)}
   .brand{display:none}
   .nav{flex-direction:row;flex:1;justify-content:space-around;align-items:stretch;touch-action:pan-y;--pr:999px;gap:0}
   .nb{flex:1;gap:0;padding:0;align-items:center;justify-content:center}
@@ -456,7 +456,7 @@ dialog.queue,dialog.addto{width:min(94vw,440px)}
   .dtxt{align-self:stretch;text-align:left}
   .dact{padding:4px 20px 14px}
   .dbody{padding:0 14px 40px}
-  #toast{bottom:170px}
+  #toast{bottom:150px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.dsplash span{opacity:1;transform:none;filter:none}}
 </style>

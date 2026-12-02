@@ -22,7 +22,7 @@ html,body{height:100%}
   --canvas:#000;--panel:#121212;--card:#1c1c1f;--card2:#2a2a2e;
   --hover:rgba(255,255,255,.07);--text:#f5f5f7;--muted:#a1a1aa;--line:rgba(255,255,255,.09);
   --accent:#ff3b5c;--glass:rgba(18,18,18,.82);--r:14px;
-  --sab:min(34px,env(safe-area-inset-bottom,0px));
+  --sab:min(16px,env(safe-area-inset-bottom,0px));
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
 [data-theme=light]{
@@ -325,7 +325,7 @@ dialog.queue,dialog.addto{width:min(94vw,440px)}
 /* full-screen now playing */
 .player,.np{touch-action:none;user-select:none;-webkit-user-select:none}
 .np{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;color:#fff;background:#0b0b0d;overflow:hidden;
-  padding:max(14px,env(safe-area-inset-top)) 24px max(18px,var(--sab));
+  padding:max(14px,env(safe-area-inset-top)) 24px max(18px,min(34px,env(safe-area-inset-bottom,0px)));
   transform:translateY(100%);visibility:hidden;will-change:transform;
   transition:transform .5s cubic-bezier(.32,.72,0,1),visibility 0s .5s}
 .np.open{transform:none;visibility:visible;transition:transform .5s cubic-bezier(.32,.72,0,1)}
@@ -622,19 +622,44 @@ function jsonp(url){return new Promise((res,rej)=>{
   s.src=url+'&callback='+cb;document.head.appendChild(s);
 })}
 async function getJSON(url){
-  try{const r=await fetch(url);if(!r.ok)throw new Error('http');return await r.json()}
-  catch(e){return jsonp(url)}
+  try{
+    const r=await fetch(url);
+    if(r.status===403||r.status===429)throw Object.assign(new Error('rate'),{code:'rate'});
+    if(!r.ok)throw new Error('http');
+    return await r.json();
+  }catch(e){
+    if(e&&e.code==='rate')throw e;
+    return jsonp(url);
+  }
 }
 const mapSong=r=>({id:'i'+r.trackId,title:r.trackName,artist:r.artistName,album:r.collectionName||'',art:r.artworkUrl100,src:r.previewUrl,kind:'itunes',cid:r.collectionId,aid:r.artistId});
 const okSong=r=>r.previewUrl&&r.trackId&&(!r.wrapperType||r.wrapperType==='track');
+/* Apple only lets an app ask a limited number of times a minute, so results are remembered on this device */
+const IT_TTL=3*36e5;
+function trimItCache(){
+  try{
+    const ks=[];
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('paired.it.')===0){let t=0;try{t=JSON.parse(localStorage.getItem(k)).t||0}catch(e){}ks.push([k,t])}}
+    ks.sort((a,b)=>a[1]-b[1]);
+    while(ks.length>30){localStorage.removeItem(ks.shift()[0])}
+  }catch(e){}
+}
 async function itunes(term,limit){
   const key=term+'|'+limit;
   if(cache.has(key))return cache.get(key);
-  const data=await getJSON('https://itunes.apple.com/search?term='+encodeURIComponent(term)+'&media=music&entity=song&limit='+limit);
-  const seen=new Set();
-  const list=(data.results||[]).filter(r=>okSong(r)&&!seen.has(r.trackId)&&seen.add(r.trackId)).map(mapSong);
-  cache.set(key,list);
-  return list;
+  const ck='paired.it.'+key,saved=store.get(ck,null);
+  if(saved&&saved.list&&Date.now()-saved.t<IT_TTL){cache.set(key,saved.list);return saved.list}
+  try{
+    const data=await getJSON('https://itunes.apple.com/search?term='+encodeURIComponent(term)+'&media=music&entity=song&limit='+limit);
+    const seen=new Set();
+    const list=(data.results||[]).filter(r=>okSong(r)&&!seen.has(r.trackId)&&seen.add(r.trackId)).map(mapSong);
+    cache.set(key,list);
+    if(list.length){store.set(ck,{t:Date.now(),list});trimItCache()}
+    return list;
+  }catch(e){
+    if(saved&&saved.list&&saved.list.length){cache.set(key,saved.list);return saved.list}
+    throw e;
+  }
 }
 async function albumOf(t){
   const key='alb|'+(t.cid||t.artist+'|'+t.album);
@@ -874,7 +899,7 @@ function go(v){if(!D.el.hidden)closeDetail();if((v==='create'||v==='library')&&S
 /* ---------- views ---------- */
 const head=(title,sub,extra)=>`<div class="head"><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${extra||''}</div>`;
 const emptyBox=(title,text,btn)=>`<div class="empty"><h2>${title}</h2><p>${text}</p>${btn||''}</div>`;
-const errBox='<p class="msg">Couldn’t reach iTunes. Check your connection, then <button class="link retry">try again</button>.</p>';
+const errBox='<p class="msg">Couldn’t reach iTunes. It may be busy (it limits how often an app can ask) or your connection is down. Wait a minute, then <button class="link retry">try again</button>.</p>';
 
 const SECTIONS=[
   {title:'Trending now',term:'pop hits'},
@@ -900,23 +925,30 @@ function rDiscover(my){
   const c=$('#content');
   c.innerHTML=`<section class="hero loading skel" id="hero"></section><div id="rows"></div>`;
   const rows=$('#rows');
+  const io=window.IntersectionObserver?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);e.target._go()}}),{root:$('#main'),rootMargin:'500px'}):null;
   SECTIONS.forEach((s,i)=>{
     const sec=document.createElement('section');sec.className='row';
     sec.innerHTML=`<h2>${esc(s.title)}</h2><div class="shelf">${'<div class="card sk"><div class="cover skel"></div><i class="skel"></i></div>'.repeat(6)}</div>`;
     rows.append(sec);
-    itunes(s.term,14).then(list=>{
-      if(my!==rt)return;
-      const shelf=$('.shelf',sec);
-      if(!list.length){shelf.innerHTML='<p class="msg">Nothing here right now.</p>';return}
-      shelf.innerHTML=list.map(cardHTML).join('');
-      bindCards(shelf,list);
-      if(i===0)fillHero(list);
-      markNow();
-    }).catch(()=>{
-      if(my!==rt)return;
-      $('.shelf',sec).innerHTML=errBox;
-      if(i===0)$('#hero')&&$('#hero').remove();
-    });
+    let tries=0;
+    const go=()=>{
+      itunes(s.term,14).then(list=>{
+        if(my!==rt)return;
+        const shelf=$('.shelf',sec);
+        if(!list.length){shelf.innerHTML='<p class="msg">Nothing here right now.</p>';return}
+        shelf.innerHTML=list.map(cardHTML).join('');
+        bindCards(shelf,list);
+        if(i===0)fillHero(list);
+        markNow();
+      }).catch(()=>{
+        if(my!==rt)return;
+        if(tries++<1){setTimeout(()=>{if(my===rt)go()},5000);return}
+        $('.shelf',sec).innerHTML=errBox;
+        if(i===0)$('#hero')&&$('#hero').remove();
+      });
+    };
+    if(i<2||!io)setTimeout(go,i*300);
+    else{sec._go=go;io.observe(sec)}
   });
   ytHomeRows(my,rows);
 }

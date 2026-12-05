@@ -13,6 +13,7 @@
 <title>paired</title>
 <script>
 try{var t=localStorage.getItem('paired.theme');if(t)document.documentElement.dataset.theme=JSON.parse(t)}catch(e){}
+try{if(localStorage.getItem('paired.intro')==='off')document.documentElement.dataset.intro='off'}catch(e){}
 </script>
 <style>
 *{box-sizing:border-box;margin:0}
@@ -188,6 +189,18 @@ input[type=range]:hover::-moz-range-thumb,input[type=range]:focus-visible::-moz-
 .list.noal .al,.list.noal .sm{display:none}
 .list.noal .tr{grid-template-columns:36px minmax(0,1fr) 44px 52px}
 #pArt,.now-info .meta{cursor:pointer}
+
+/* intro */
+#intro{position:fixed;inset:0;z-index:100;background:#000;touch-action:none;transition:opacity .6s ease;animation:introFail .5s 14s forwards}
+#intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#intro.out{opacity:0;pointer-events:none}
+@keyframes introFail{to{opacity:0;visibility:hidden}}
+@media(min-width:821px){#intro:not(.force){display:none}}
+@media(prefers-reduced-motion:reduce){#intro:not(.force){display:none}}
+[data-intro=off] #intro:not(.force){display:none}
+@keyframes appIn{from{opacity:0;transform:scale(1.045)}to{opacity:1;transform:none}}
+body.intro-in .main,body.intro-in .player,body.intro-in .side{animation:appIn .8s cubic-bezier(.2,.8,.2,1) both}
+.rbtns{display:flex;gap:8px}
 
 /* more menu */
 .morelist{display:flex;flex-direction:column;gap:8px;max-width:560px}
@@ -509,6 +522,7 @@ input[type=range]:active{transition:none}
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><canvas id="introC"></canvas></div>
 
 <aside class="side">
   <div class="brand">
@@ -581,6 +595,7 @@ input[type=range]:active{transition:none}
   <div class="wbody">
   <div class="srow"><b>Appearance</b><button class="btn ghost" id="theme"></button></div>
   <div class="srow" id="instRow" hidden><div><b>Install paired</b><small id="instTxt"></small></div><button class="btn ghost" id="instBtn">Install</button></div>
+  <div class="srow"><div><b>Intro animation</b><small>Plays when paired opens on a phone.</small></div><span class="rbtns"><button class="btn ghost small" id="introPlay">Preview</button><button class="btn ghost small" id="introBtn"></button></span></div>
   <div class="srow"><b>Click sounds</b><button class="btn ghost" id="sfx" aria-pressed="true"></button></div>
   <div class="skey">
     <b>YouTube API key</b>
@@ -668,7 +683,9 @@ const P={
 };
 const FILL=new Set(['play','pause','prev','next']);
 const icon=(n,fill)=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" ${(FILL.has(n)||fill)?'fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"':'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${P[n]}</svg>`;
-const artInner=(t,n)=>t&&t.art?`<img loading="lazy" alt="" src="${esc(big(t.art,n))}">`:`<span class="ph" style="--h:${hue(t?t.title:'x')}">${icon('note')}</span>`;
+const LART=new Map();
+const artOf=t=>!t?'':(t.kind==='local'?(LART.get(t.dbId)||''):(t.art||''));
+const artInner=(t,n)=>{const a=artOf(t);return a?`<img loading="lazy" alt="" src="${esc(big(a,n))}">`:`<span class="ph" style="--h:${hue(t?t.title:'x')}">${icon('note')}</span>`};
 
 let toastT;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800)}
@@ -764,8 +781,32 @@ async function tx(mode,fn){
     t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);
   });
 }
-const toTrack=r=>({id:'l'+r.id,dbId:r.id,title:r.title,artist:r.artist,album:'',art:'',dur:r.dur,kind:'local'});
-async function loadLocal(){const recs=await tx('readonly',st=>st.getAll());S.local=recs.map(toTrack)}
+const toTrack=r=>({id:'l'+r.id,dbId:r.id,title:r.title,artist:r.artist,album:r.album||'',art:'',dur:r.dur,kind:'local'});
+async function loadLocal(){
+  const recs=await tx('readonly',st=>st.getAll()),keep=new Set();
+  recs.forEach(r=>{keep.add(r.id);if(r.pic&&!LART.has(r.id))LART.set(r.id,URL.createObjectURL(r.pic))});
+  [...LART.keys()].forEach(k=>{if(!keep.has(k)){URL.revokeObjectURL(LART.get(k));LART.delete(k)}});
+  S.local=recs.map(toTrack);
+  const todo=recs.filter(r=>!r.tagged);
+  if(todo.length)upgradeTags(todo);
+}
+/* songs added before covers were supported get scanned once */
+async function upgradeTags(list){
+  let changed=false;
+  for(const r of list){
+    try{
+      const tg=(await readTags(r.blob))||{};
+      const up=Object.assign({},r,{tagged:true,album:tg.album||r.album||'',pic:tg.pic||r.pic||null});
+      await tx('readwrite',st=>st.put(up));
+      if(up.pic){if(LART.has(r.id))URL.revokeObjectURL(LART.get(r.id));LART.set(r.id,URL.createObjectURL(up.pic));changed=true}
+      const t=S.local.find(x=>x.dbId===r.id);if(t)t.album=up.album;
+    }catch(e){}
+  }
+  if(changed){
+    if(S.view==='offline')render();
+    if(S.cur&&S.cur.kind==='local')updatePlayer();
+  }
+}
 const probe=f=>new Promise(res=>{
   const a=new Audio(),u=URL.createObjectURL(f);let done=false;
   const fin=d=>{if(done)return;done=true;URL.revokeObjectURL(u);res(d||0)};
@@ -780,8 +821,8 @@ async function addFiles(files){
   if(!ok.length){toast('Those files aren’t audio. Try MP3, M4A, WAV or FLAC.');return}
   try{
     for(const f of ok){
-      const n=parseName(f),dur=await probe(f);
-      await tx('readwrite',st=>st.add({title:n.title,artist:n.artist,type:f.type,blob:f,added:Date.now(),dur}));
+      const n=parseName(f),dur=await probe(f),tg=(await readTags(f))||{};
+      await tx('readwrite',st=>st.add({title:tg.title||n.title,artist:tg.artist||n.artist,album:tg.album||'',pic:tg.pic||null,tagged:true,type:f.type,blob:f,added:Date.now(),dur}));
     }
     await loadLocal();
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -790,8 +831,148 @@ async function addFiles(files){
   }catch(e){toast('Couldn’t save to this browser. Storage may be full or blocked (private browsing).')}
 }
 async function removeLocal(t){
-  try{await tx('readwrite',st=>st.delete(t.dbId));S.local=S.local.filter(x=>x.id!==t.id);toast('Removed '+t.title);if(!D.el.hidden)closeDetail();render()}
+  try{await tx('readwrite',st=>st.delete(t.dbId));S.local=S.local.filter(x=>x.id!==t.id);if(LART.has(t.dbId)){URL.revokeObjectURL(LART.get(t.dbId));LART.delete(t.dbId)}toast('Removed '+t.title);if(!D.el.hidden)closeDetail();render()}
   catch(e){toast('Couldn’t remove that song.')}
+}
+
+/* ---------- covers and names stored inside audio files ---------- */
+const u8=ab=>new Uint8Array(ab);
+const dec=(bytes,enc)=>{try{return new TextDecoder(enc).decode(bytes)}catch(e){return ''}};
+function id3Text(b){
+  if(!b.length)return '';
+  const e=b[0],d=b.subarray(1);let t;
+  if(e===1){
+    if(d[0]===0xFF&&d[1]===0xFE)t=dec(d.subarray(2),'utf-16le');
+    else if(d[0]===0xFE&&d[1]===0xFF)t=dec(d.subarray(2),'utf-16be');
+    else t=dec(d,'utf-16le');
+  }else if(e===2)t=dec(d,'utf-16be');
+  else if(e===3)t=dec(d,'utf-8');
+  else t=dec(d,'windows-1252');
+  return t.split('\u0000')[0].trim();
+}
+function imgBlob(bytes){
+  const png=bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4E,jpg=bytes[0]===0xFF&&bytes[1]===0xD8,webp=bytes[8]===0x57&&bytes[9]===0x45;
+  if(!png&&!jpg&&!webp)return null;
+  return new Blob([bytes],{type:png?'image/png':webp?'image/webp':'image/jpeg'});
+}
+function id3Pic(b,v22){
+  const e=b[0];let p=1;
+  if(v22)p+=3;else{while(p<b.length&&b[p]!==0)p++;p++}
+  const type=b[p];p++;
+  if(e===1||e===2){while(p+1<b.length&&!(b[p]===0&&b[p+1]===0))p+=2;p+=2}
+  else{while(p<b.length&&b[p]!==0)p++;p++}
+  const blob=imgBlob(b.subarray(p));
+  return blob?{type,blob}:null;
+}
+async function readID3(file){
+  const h=u8(await file.slice(0,10).arrayBuffer());
+  if(h[0]!==0x49||h[1]!==0x44||h[2]!==0x33)return null;
+  const ver=h[3],flags=h[5],size=((h[6]&127)<<21)|((h[7]&127)<<14)|((h[8]&127)<<7)|(h[9]&127);
+  let b=u8(await file.slice(10,10+Math.min(size,32*1024*1024)).arrayBuffer());
+  if(flags&0x80&&ver<4){const o=[];for(let i=0;i<b.length;i++){o.push(b[i]);if(b[i]===0xFF&&b[i+1]===0)i++}b=Uint8Array.from(o)}
+  let p=0;
+  if(flags&0x40&&ver>=3)p+=ver===4?(((b[0]&127)<<21)|((b[1]&127)<<14)|((b[2]&127)<<7)|(b[3]&127)):((b[0]*16777216)+((b[1]<<16)|(b[2]<<8)|b[3])+4);
+  const out={},pics=[],idl=ver===2?3:4,hl=ver===2?6:10;
+  while(p+hl<=b.length){
+    const id=dec(b.subarray(p,p+idl),'latin1');
+    if(!/^[A-Z0-9]{3,4}$/.test(id))break;
+    let fs;
+    if(ver===2)fs=(b[p+3]<<16)|(b[p+4]<<8)|b[p+5];
+    else if(ver===4)fs=((b[p+4]&127)<<21)|((b[p+5]&127)<<14)|((b[p+6]&127)<<7)|(b[p+7]&127);
+    else fs=(b[p+4]*16777216)+((b[p+5]<<16)|(b[p+6]<<8)|b[p+7]);
+    if(fs<=0||p+hl+fs>b.length)break;
+    let body=b.subarray(p+hl,p+hl+fs);
+    if(ver===4&&(b[p+9]&1))body=body.subarray(4);
+    if(id==='TIT2'||id==='TT2')out.title=id3Text(body);
+    else if(id==='TPE1'||id==='TP1')out.artist=id3Text(body);
+    else if(id==='TALB'||id==='TAL')out.album=id3Text(body);
+    else if(id==='APIC'||id==='PIC'){try{const pc=id3Pic(body,ver===2);if(pc)pics.push(pc)}catch(e){}}
+    p+=hl+fs;
+  }
+  const pic=pics.find(x=>x.type===3)||pics[0];
+  if(pic)out.pic=pic.blob;
+  return out;
+}
+function* mp4Atoms(b,s,e){
+  let p=s;
+  while(p+8<=e){
+    const size=new DataView(b.buffer,b.byteOffset+p,8).getUint32(0);
+    if(size<8||p+size>e)break;
+    yield {type:dec(b.subarray(p+4,p+8),'latin1'),s:p+8,e:p+size};
+    p+=size;
+  }
+}
+function parseMoov(b){
+  const out={},find=(s,e,t)=>{for(const a of mp4Atoms(b,s,e))if(a.type===t)return a;return null};
+  const udta=find(0,b.length,'udta'),meta=udta&&find(udta.s,udta.e,'meta'),ilst=meta&&find(meta.s+4,meta.e,'ilst');
+  if(!ilst)return out;
+  for(const a of mp4Atoms(b,ilst.s,ilst.e)){
+    const d=find(a.s,a.e,'data');if(!d)continue;
+    const v=b.subarray(d.s+8,d.e);
+    if(a.type==='\u00a9nam')out.title=dec(v,'utf-8').trim();
+    else if(a.type==='\u00a9ART')out.artist=dec(v,'utf-8').trim();
+    else if(a.type==='\u00a9alb')out.album=dec(v,'utf-8').trim();
+    else if(a.type==='covr'){const bl=imgBlob(v);if(bl)out.pic=bl}
+  }
+  return out;
+}
+async function readMP4(file){
+  let off=0;
+  while(off+8<=file.size){
+    const dv=new DataView(await file.slice(off,off+16).arrayBuffer());
+    let size=dv.getUint32(0),hl=8;
+    const type=String.fromCharCode(dv.getUint8(4),dv.getUint8(5),dv.getUint8(6),dv.getUint8(7));
+    if(size===1){size=Number(dv.getBigUint64(8));hl=16}else if(size===0)size=file.size-off;
+    if(size<8)return null;
+    if(type==='moov'){if(size>48*1024*1024)return null;return parseMoov(u8(await file.slice(off+hl,off+size).arrayBuffer()))}
+    off+=size;
+  }
+  return null;
+}
+async function readFLAC(file){
+  const out={};let p=4,last=false;
+  while(!last&&p+4<=file.size){
+    const bh=u8(await file.slice(p,p+4).arrayBuffer());
+    last=!!(bh[0]&128);const type=bh[0]&127,len=(bh[1]<<16)|(bh[2]<<8)|bh[3];p+=4;
+    if(type===6&&len<32*1024*1024){
+      const b=u8(await file.slice(p,p+len).arrayBuffer()),dv=new DataView(b.buffer,b.byteOffset);
+      let q=4;const ml=dv.getUint32(q);q+=4+ml;const dl=dv.getUint32(q);q+=4+dl+16;const il=dv.getUint32(q);q+=4;
+      const bl=imgBlob(b.subarray(q,q+il));if(bl)out.pic=bl;
+    }else if(type===4&&len<4*1024*1024){
+      const b=u8(await file.slice(p,p+len).arrayBuffer()),dv=new DataView(b.buffer,b.byteOffset);
+      let q=0;const vl=dv.getUint32(q,true);q+=4+vl;const n=dv.getUint32(q,true);q+=4;
+      for(let i=0;i<n&&q+4<=b.length;i++){
+        const l=dv.getUint32(q,true);q+=4;const kv=dec(b.subarray(q,q+l),'utf-8');q+=l;
+        const eq=kv.indexOf('=');if(eq<1)continue;
+        const k=kv.slice(0,eq).toUpperCase(),v=kv.slice(eq+1).trim();
+        if(k==='TITLE')out.title=v;else if(k==='ARTIST')out.artist=v;else if(k==='ALBUM')out.album=v;
+      }
+    }
+    p+=len;
+  }
+  return out;
+}
+/* big covers are shrunk once so tiles stay light */
+async function shrinkPic(blob){
+  try{
+    const bmp=await createImageBitmap(blob),m=Math.max(bmp.width,bmp.height);
+    if(m<=700&&blob.size<400*1024)return blob;
+    const k=Math.min(1,700/m),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(res=>c.toBlob(x=>res(x||blob),'image/jpeg',.88));
+  }catch(e){return blob}
+}
+async function readTags(file){
+  try{
+    const sig=dec(u8(await file.slice(0,12).arrayBuffer()),'latin1');
+    let r=null;
+    if(sig.slice(0,3)==='ID3')r=await readID3(file);
+    else if(sig.slice(4,8)==='ftyp')r=await readMP4(file);
+    else if(sig.slice(0,4)==='fLaC')r=await readFLAC(file);
+    if(r&&r.pic&&r.pic.size>200)r.pic=await shrinkPic(r.pic);else if(r)r.pic=null;
+    return r;
+  }catch(e){return null}
 }
 
 /* ---------- state ---------- */
@@ -1000,13 +1181,13 @@ function rDiscover(my){
         if(!list.length){shelf.innerHTML='<p class="msg">Nothing here right now.</p>';return}
         shelf.innerHTML=list.map(cardHTML).join('');
         bindCards(shelf,list);
-        if(i===0)fillHero(list);
+        if(i===0){fillHero(list);introReady()}
         markNow();
       }).catch(()=>{
         if(my!==rt)return;
         if(tries++<1){setTimeout(()=>{if(my===rt)go()},5000);return}
         $('.shelf',sec).innerHTML=errBox;
-        if(i===0)$('#hero')&&$('#hero').remove();
+        if(i===0){$('#hero')&&$('#hero').remove();introReady()}
       });
     };
     if(i<2||!io)setTimeout(go,i*300);
@@ -1118,7 +1299,8 @@ function hslRgb(h,s,l){
 }
 function artTint(t){
   const fallback=()=>hslRgb(hue(t.title||'x'),.5,.45);
-  if(!t.art)return Promise.resolve(fallback());
+  const art=artOf(t);
+  if(!art)return Promise.resolve(fallback());
   return new Promise(res=>{
     const img=new Image();img.crossOrigin='anonymous';
     img.onload=()=>{
@@ -1136,7 +1318,7 @@ function artTint(t){
       }catch(e){res(fallback())}
     };
     img.onerror=()=>res(fallback());
-    img.src=t.art;
+    img.src=art;
   });
 }
 function srcRect(el){
@@ -1178,7 +1360,7 @@ function showDetail(t,src){
 <div class="dtop"><button class="dback" id="dBack" aria-label="Back">${icon('back')}</button></div>
 <div class="dwrap">
   <div class="dhead">
-    <div class="dart">${t.art?`<img alt="" src="${esc(big(t.art,600))}">`:`<span class="ph" style="--h:${hue(t.title)}">${icon('note')}</span>`}</div>
+    <div class="dart">${artOf(t)?`<img alt="" src="${esc(big(artOf(t),600))}">`:`<span class="ph" style="--h:${hue(t.title)}">${icon('note')}</span>`}</div>
     <div class="dtxt"><small>${local?'Offline song':yt?'YouTube':'Song'}</small><h1>${esc(t.title)}</h1><p>${line}</p></div>
   </div>
   <div class="dact"><button class="bigplay" id="dPlay"></button>${local?`<button class="btn ghost" id="dDel">${icon('trash')}Remove</button>`:`<button class="ib heart" id="dHeart" aria-label="Like"></button>`}<button class="btn ghost" id="dAddTo">${icon('plus')}Add to…</button>${(!local&&!yt)?`<button class="btn ghost" id="dFull">${icon('video')}Full song</button>`:''}</div>
@@ -1332,7 +1514,7 @@ function updatePlayer(){
   document.title=t?t.title+' – paired':'paired';
   updateHeart();markNow();syncDetail();syncNP();placeYT();drawQueue();
   if('mediaSession' in navigator&&t){
-    try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album||'',artwork:t.art?[{src:big(t.art,512),sizes:'512x512',type:'image/jpeg'}]:[]})}catch(e){}
+    try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album||'',artwork:artOf(t)?[{src:big(artOf(t),512),sizes:'512x512'}]:[]})}catch(e){}
   }
 }
 function updatePlayBtn(){const p=!audio.paused;$('#bPlay').innerHTML=icon(p?'pause':'play');$('#bPlay').setAttribute('aria-label',p?'Pause':'Play');syncDetail();syncNPPlay();['#bPlay','#nPlay','#dPlay'].forEach(q=>{const b=$(q);if(b){b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}})}
@@ -1425,7 +1607,7 @@ function syncNP(){
   [['#nTitle',t.title],['#nArtist',t.artist]].forEach(x=>{const el=$(x[0]);if(el.textContent!==x[1]){el.textContent=x[1];el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}});
   NP.el.classList.toggle('yt',t.kind==='youtube');
   $('#nAdd').style.display=t.kind==='mix'?'none':'';
-  $('#nArt').innerHTML=t.art?`<img alt="" src="${esc(big(t.art,600))}">`:`<span class="ph" style="--h:${hue(t.title)}">${icon('note')}</span>`;
+  $('#nArt').innerHTML=artOf(t)?`<img alt="" src="${esc(big(artOf(t),600))}">`:`<span class="ph" style="--h:${hue(t.title)}">${icon('note')}</span>`;
   const tok=++NP.tok;
   artTint(t).then(c=>{if(tok===NP.tok)NP.el.style.setProperty('--ntint',c.join(' '))});
 }
@@ -1679,7 +1861,7 @@ S.lists=store.get('paired.playlists',[]);
 S.cv={page:'hub'};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-const lite=t=>({id:t.id,kind:t.kind,title:t.title,artist:t.artist,album:t.album||'',art:t.art||'',src:t.src||'',dbId:t.dbId,vid:t.vid,cid:t.cid,aid:t.aid,dur:t.dur});
+const lite=t=>({id:t.id,kind:t.kind,title:t.title,artist:t.artist,album:t.album||'',art:t.kind==='local'?'':(t.art||''),src:t.src||'',dbId:t.dbId,vid:t.vid,cid:t.cid,aid:t.aid,dur:t.dur});
 const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
 const STYLES=[['fade','Fade'],['echo','Echo'],['filter','Filter'],['reverb','Reverb'],['tape','Tape stop'],['cut','Cut']];
 const AMT_LABEL={echo:'Echoes',filter:'Resonance',reverb:'Room size'};
@@ -1855,7 +2037,7 @@ function mixErrMsg(e,t){
   if(c==='nosupport')return 'This browser can’t make mixes.';
   return 'Couldn’t make the mix. Try again.';
 }
-const mixTrack=M=>({id:'x'+M.id,kind:'mix',mix:clone(M),title:M.name||'PlayMix',artist:'PlayMix · '+M.songs.length+' songs',album:'',art:(M.songs[0]&&M.songs[0].art)||''});
+const mixTrack=M=>({id:'x'+M.id,kind:'mix',mix:clone(M),title:M.name||'PlayMix',artist:'PlayMix · '+M.songs.length+' songs',album:'',art:(M.songs[0]&&artOf(M.songs[0]))||''});
 function playMix(M){
   if(!M.songs||M.songs.length<2){toast('Add two songs first.');return}
   play([mixTrack(M)],0);
@@ -1926,7 +2108,7 @@ function rCreate(){
   if(p==='mix'&&own)rMixEditor();else if(p==='list'&&own)rListEditor();else rCreateHub();
 }
 function crCard(k,o){
-  const songs=o.songs||[],t={title:o.name||'Untitled',art:(songs[0]&&songs[0].art)||''};
+  const songs=o.songs||[],t={title:o.name||'Untitled',art:(songs[0]&&artOf(songs[0]))||''};
   return `<button class="card" data-k="${k}" data-id="${esc(o.id)}"><div class="cover">${artInner(t,300)}<span class="go">${icon('play')}</span></div><b>${esc(o.name||'Untitled')}</b><small>${k==='mix'?'PlayMix':'Playlist'} · ${songs.length} song${songs.length===1?'':'s'}</small></button>`;
 }
 function rCreateHub(){
@@ -2381,7 +2563,7 @@ function openAddTo(t){
   $('#atName').value='';drawAddTo();openWin($('#addto'));
 }
 function drawAddTo(){
-  $('#atLists').innerHTML=S.lists.length?S.lists.map(l=>`<button class="prow" data-id="${esc(l.id)}"><span class="sm">${artInner({title:l.name,art:(l.songs[0]||{}).art},100)}</span><span class="tt"><b>${esc(l.name)}</b><small>${l.songs.length} song${l.songs.length===1?'':'s'}</small></span><span class="add">${icon('plus')}</span></button>`).join(''):'<p class="msg">No playlists yet. Name one below.</p>';
+  $('#atLists').innerHTML=S.lists.length?S.lists.map(l=>`<button class="prow" data-id="${esc(l.id)}"><span class="sm">${artInner({title:l.name,art:artOf(l.songs[0])},100)}</span><span class="tt"><b>${esc(l.name)}</b><small>${l.songs.length} song${l.songs.length===1?'':'s'}</small></span><span class="add">${icon('plus')}</span></button>`).join(''):'<p class="msg">No playlists yet. Name one below.</p>';
 }
 (function(){
   const d=$('#addto');
@@ -2602,6 +2784,139 @@ htmlAudio.addEventListener('webkitcurrentplaybacktargetiswirelesschanged',()=>{R
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',refreshDevices);
 drawRoute();refreshDevices();
 
+/* ---------- intro: logo, orbiting pairs, then the camera flies into one ---------- */
+const INTRO={run:false,ready:false,force:false,phase:'load',raf:0,spin:0,spinW:.9,dpr:1,W:0,H:0};
+function introReady(){INTRO.ready=true}
+function introWanted(){
+  return document.documentElement.dataset.intro!=='off'&&!RM()&&window.matchMedia('(max-width:820px)').matches;
+}
+function playIntro(force){
+  const el=$('#intro'),cv=$('#introC');
+  if(!el||!cv||INTRO.run)return;
+  if(!force&&!introWanted()){el.style.display='none';return}
+  const I=INTRO;
+  I.run=true;I.force=!!force;I.ready=!!force;I.phase='load';I.spin=0;I.spinW=.9;I.t0=performance.now();I.last=0;I.out=false;I.target=null;
+  document.body.classList.remove('intro-in');
+  el.style.display='';el.classList.remove('out');el.classList.toggle('force',!!force);
+  const size=()=>{
+    I.dpr=Math.min(window.devicePixelRatio||1,2);I.W=window.innerWidth;I.H=window.innerHeight;
+    cv.width=Math.round(I.W*I.dpr);cv.height=Math.round(I.H*I.dpr);
+  };
+  size();I.size=size;
+  clearTimeout(I.hard);I.hard=setTimeout(()=>{I.ready=true},4500);
+  I.raf=requestAnimationFrame(introFrame);
+}
+function finishIntro(){
+  const I=INTRO,el=$('#intro');
+  if(!I.run||I.out)return;
+  I.out=true;el.classList.add('out');document.body.classList.add('intro-in');
+  setTimeout(()=>{
+    I.run=false;cancelAnimationFrame(I.raf);clearTimeout(I.hard);
+    el.style.display='none';el.classList.remove('force');
+    setTimeout(()=>document.body.classList.remove('intro-in'),1000);
+  },650);
+}
+const ORB_HUES=[349,6,328,284,22];
+function introFrame(now){
+  const I=INTRO;if(!I.run)return;
+  const cv=$('#introC'),ctx=cv.getContext('2d');
+  if(I.W!==window.innerWidth||I.H!==window.innerHeight)I.size();
+  const t=(now-I.t0)/1000,dt=I.last?Math.min(.05,(now-I.last)/1000):.016;I.last=now;
+  const W=I.W,H=I.H,U=Math.min(W,H)/9,D=6,F=D*U,cx=W/2,cy=H*.46;
+  const c01=v=>Math.max(0,Math.min(1,v)),eo=u=>1-Math.pow(1-u,3),ei=u=>u*u*u;
+  ctx.setTransform(I.dpr,0,0,I.dpr,0,0);ctx.clearRect(0,0,W,H);
+
+  /* where we are in the story */
+  let orbA=0,logoA=c01(t/.8);
+  if(I.phase==='load'&&I.ready&&t>=(I.force?1.0:1.2)){I.phase='orbit';I.b0=t}
+  if(I.phase==='orbit'){
+    const u=c01((t-I.b0)/1.2);orbA=c01(u/.4);I.spinW=.9+2.5*eo(u);
+    if(u>=1){I.phase='dolly';I.c0=t}
+  }
+  if(I.phase==='dolly'){orbA=1;I.spinW=Math.max(.45,3.4-3.0*c01((t-I.c0)/.9))}
+  I.spin+=I.spinW*dt;
+
+  /* orbs: five pairs that overlap like the two rings of the logo */
+  const R=3.3,tilt=.5,r=.62,sa=Math.sin(tilt),ca=Math.cos(tilt),orbs=[];
+  for(let i=0;i<5;i++){
+    const th=I.spin+i*Math.PI*2/5,ct=Math.cos(th),st=Math.sin(th);
+    for(let w=-1;w<=1;w+=2){
+      const lx=R*ct+w*.42*-st,ly=0,lz=R*st+w*.42*ct;
+      orbs.push({id:i*2+(w>0?1:0),x:lx,y:ly*ca-lz*sa,z:ly*sa+lz*ca,hue:ORB_HUES[i],a:w>0?.78:1});
+    }
+  }
+  if(I.phase==='dolly'&&I.target===null){
+    let best=orbs[0];orbs.forEach(o=>{if(o.z<best.z)best=o});I.target=best.id;
+  }
+
+  /* the camera */
+  const cam={x:0,y:0,z:-D};let du=0;
+  if(I.phase==='dolly'){
+    du=c01((t-I.c0)/.95);
+    const T=orbs.find(o=>o.id===I.target);
+    cam.x=T.x*eo(c01(du*1.3));cam.y=T.y*eo(c01(du*1.3));
+    cam.z=-D+((T.z-r*.3)-(-D))*ei(du);
+    if(du>.68&&!I.out)finishIntro();
+  }
+  const proj=(x,y,z)=>{const dz=z-cam.z;return {sx:cx+F*(x-cam.x)/dz,sy:cy+F*(y-cam.y)/dz,k:F/dz,dz}};
+
+  /* soft glow behind the logo */
+  if(I.phase!=='dolly'){
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,U*6);
+    g.addColorStop(0,'rgba(255,59,92,'+(.2*logoA)+')');g.addColorStop(1,'rgba(255,59,92,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  }
+
+  /* everything sorted from far to near */
+  const items=[];
+  orbs.forEach(o=>items.push({z:o.z,o}));
+  items.push({z:0,logo:true});
+  items.sort((a,b)=>b.z-a.z);
+  items.forEach(it=>{
+    if(it.logo){
+      const la=logoA*(I.phase==='dolly'?1-c01((t-I.c0)/.45):1);
+      if(la<=.01)return;
+      const p=proj(0,0,0),sc=p.k/U*(.82+.18*eo(c01(t/.9)));
+      const sep=(.46+.2*Math.sin(t*2.2))*U*sc,rr=.82*U*sc;
+      ctx.lineWidth=Math.max(2,.09*U*sc);
+      ctx.strokeStyle='rgba(255,59,92,'+la+')';ctx.beginPath();ctx.arc(p.sx-sep/2,p.sy-1.0*U*sc,rr,0,7);ctx.stroke();
+      ctx.strokeStyle='rgba(255,59,92,'+(la*.6)+')';ctx.beginPath();ctx.arc(p.sx+sep/2,p.sy-1.0*U*sc,rr,0,7);ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,'+la+')';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='700 '+Math.round(U*.95*sc)+'px -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif';
+      ctx.fillText('paired',p.sx,p.sy+1.15*U*sc);
+      return;
+    }
+    const o=it.o;if(orbA<=.01)return;
+    const isT=o.id===I.target,p=proj(o.x,o.y,o.z);
+    if(p.dz<.08&&!isT)return;
+    const pr=r*Math.max(p.k,0),al=orbA*o.a*(isT?1:1-c01((du-.25)/.5));
+    if(al<=.01||pr<.5)return;
+    const g=ctx.createRadialGradient(p.sx-pr*.35,p.sy-pr*.35,pr*.08,p.sx,p.sy,pr);
+    g.addColorStop(0,'hsla('+o.hue+',100%,80%,'+al+')');g.addColorStop(.5,'hsla('+o.hue+',88%,58%,'+al+')');g.addColorStop(1,'hsla('+o.hue+',82%,30%,'+al+')');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.sx,p.sy,pr,0,7);ctx.fill();
+    ctx.lineWidth=Math.max(1,pr*.05);ctx.strokeStyle='hsla('+o.hue+',100%,86%,'+(al*.5)+')';ctx.stroke();
+  });
+  /* once the camera is inside the orb the whole screen takes its colour */
+  if(I.phase==='dolly'&&du>.82){
+    const T=orbs.find(o=>o.id===I.target);
+    ctx.fillStyle='hsla('+T.hue+',88%,56%,'+c01((du-.82)/.14)+')';ctx.fillRect(0,0,W,H);
+  }
+  I.raf=requestAnimationFrame(introFrame);
+}
+(function(){
+  const el=$('#intro'),b=$('#introBtn');
+  const on=()=>document.documentElement.dataset.intro!=='off';
+  const label=()=>{b.textContent=on()?'On':'Off';b.setAttribute('aria-pressed',String(on()))};
+  label();
+  b.onclick=()=>{
+    if(on()){document.documentElement.dataset.intro='off';try{localStorage.setItem('paired.intro','off')}catch(e){}}
+    else{delete document.documentElement.dataset.intro;try{localStorage.setItem('paired.intro','on')}catch(e){}}
+    label();
+  };
+  $('#introPlay').onclick=()=>{closeWin($('#settings'),()=>setTimeout(()=>playIntro(true),150))};
+  el.addEventListener('pointerdown',()=>{if(INTRO.run)finishIntro()});
+})();
+
 /* ---------- search box ---------- */
 const q=$('#q');let qt;
 async function playLink(p){
@@ -2683,6 +2998,7 @@ setSfx(sfx.on);
 
 /* ---------- start ---------- */
 render();
+playIntro(false);
 loadLocal().then(()=>{if(S.view==='offline')render()}).catch(()=>{});
 importHash();window.addEventListener('hashchange',importHash);
 </script>

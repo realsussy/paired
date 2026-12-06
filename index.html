@@ -2816,7 +2816,6 @@ function finishIntro(){
     setTimeout(()=>document.body.classList.remove('intro-in'),1000);
   },650);
 }
-const ORB_HUES=[349,6,328,284,22];
 function introFrame(now){
   const I=INTRO;if(!I.run)return;
   const cv=$('#introC'),ctx=cv.getContext('2d');
@@ -2836,13 +2835,13 @@ function introFrame(now){
   if(I.phase==='dolly'){orbA=1;I.spinW=Math.max(.45,3.4-3.0*c01((t-I.c0)/.9))}
   I.spin+=I.spinW*dt;
 
-  /* orbs: five pairs that overlap like the two rings of the logo */
-  const R=3.3,tilt=.5,r=.62,sa=Math.sin(tilt),ca=Math.cos(tilt),orbs=[];
+  /* orbs: five copies of the logo (two overlapping rings) circling the real one */
+  const R=3.4,tilt=.5,r=.72,sa=Math.sin(tilt),ca=Math.cos(tilt),orbs=[];
   for(let i=0;i<5;i++){
     const th=I.spin+i*Math.PI*2/5,ct=Math.cos(th),st=Math.sin(th);
     for(let w=-1;w<=1;w+=2){
-      const lx=R*ct+w*.42*-st,ly=0,lz=R*st+w*.42*ct;
-      orbs.push({id:i*2+(w>0?1:0),x:lx,y:ly*ca-lz*sa,z:ly*sa+lz*ca,hue:ORB_HUES[i],a:w>0?.78:1});
+      const lx=R*ct+w*.22*-st,ly=0,lz=R*st+w*.22*ct;
+      orbs.push({id:i*2+(w>0?1:0),x:lx,y:ly*ca-lz*sa,z:ly*sa+lz*ca,a:w>0?.6:1});
     }
   }
   if(I.phase==='dolly'&&I.target===null){
@@ -2891,15 +2890,16 @@ function introFrame(now){
     if(p.dz<.08&&!isT)return;
     const pr=r*Math.max(p.k,0),al=orbA*o.a*(isT?1:1-c01((du-.25)/.5));
     if(al<=.01||pr<.5)return;
-    const g=ctx.createRadialGradient(p.sx-pr*.35,p.sy-pr*.35,pr*.08,p.sx,p.sy,pr);
-    g.addColorStop(0,'hsla('+o.hue+',100%,80%,'+al+')');g.addColorStop(.5,'hsla('+o.hue+',88%,58%,'+al+')');g.addColorStop(1,'hsla('+o.hue+',82%,30%,'+al+')');
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.sx,p.sy,pr,0,7);ctx.fill();
-    ctx.lineWidth=Math.max(1,pr*.05);ctx.strokeStyle='hsla('+o.hue+',100%,86%,'+(al*.5)+')';ctx.stroke();
+    /* the same ring as the logo: a pink outline with a very faint glass fill */
+    ctx.beginPath();ctx.arc(p.sx,p.sy,pr,0,7);
+    ctx.fillStyle='rgba(255,59,92,'+(al*.07)+')';ctx.fill();
+    ctx.lineWidth=Math.max(1.6,pr*.13);ctx.strokeStyle='rgba(255,59,92,'+al+')';ctx.stroke();
   });
-  /* once the camera is inside the orb the whole screen takes its colour */
-  if(I.phase==='dolly'&&du>.82){
-    const T=orbs.find(o=>o.id===I.target);
-    ctx.fillStyle='hsla('+T.hue+',88%,56%,'+c01((du-.82)/.14)+')';ctx.fillRect(0,0,W,H);
+  /* flying through the ring ends in a soft pink flash that melts into the app */
+  if(I.phase==='dolly'&&du>.8){
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(W,H)*.75),k=c01((du-.8)/.15);
+    g.addColorStop(0,'rgba(255,59,92,'+(.5*k)+')');g.addColorStop(1,'rgba(255,59,92,'+(.12*k)+')');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   }
   I.raf=requestAnimationFrame(introFrame);
 }
